@@ -5,9 +5,15 @@ on:
     branches: [main]
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Release tag to attach the Windows build to"
+        required: true
+        default: "v1.0.0"
+        type: string
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   windows-x64:
@@ -72,10 +78,23 @@ jobs:
           Compress-Archive -Path "release\PiAeroCalculator" -DestinationPath "release\PiAeroCalculator-Windows-x64-pyinstaller.zip" -CompressionLevel Optimal -Force
           Get-Item "release\PiAeroCalculator-Windows-x64-pyinstaller.zip" | Select-Object Name, Length
 
-      - name: Upload Windows artifact
+      - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
           name: PiAeroCalculator-Windows-x64-pyinstaller
           path: release/PiAeroCalculator-Windows-x64-pyinstaller.zip
           if-no-files-found: error
           retention-days: 90
+
+      - name: Attach Windows zip to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.release_tag || github.ref_name }}
+        run: |
+          $zip = "release\PiAeroCalculator-Windows-x64-pyinstaller.zip"
+          $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
+          Write-Host "SHA256 $hash  PiAeroCalculator-Windows-x64-pyinstaller.zip"
+          gh release upload $env:RELEASE_TAG $zip --clobber
+          gh release view $env:RELEASE_TAG --json assets --jq '.assets[] | select(.name == "PiAeroCalculator-Windows-x64-pyinstaller.zip") | [.name, .size, .digest] | @tsv'

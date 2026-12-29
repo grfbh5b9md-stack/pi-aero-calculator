@@ -9,7 +9,8 @@
 ## 下载（GitHub Releases）
 
 - **macOS（Apple Silicon / arm64）**：[PiAeroCalculator-macOS-arm64.zip](https://github.com/grfbh5b9md-stack/pi-aero-calculator/releases/latest/download/PiAeroCalculator-macOS-arm64.zip)
-- **Windows 10/11（x64）免安装包**：[PiAeroCalculator-Windows-x64-portable.zip](https://github.com/grfbh5b9md-stack/pi-aero-calculator/releases/latest/download/PiAeroCalculator-Windows-x64-portable.zip)
+- **Windows 10/11（x64）原生包（推荐）**：[PiAeroCalculator-Windows-x64-pyinstaller.zip](https://github.com/grfbh5b9md-stack/pi-aero-calculator/releases/latest/download/PiAeroCalculator-Windows-x64-pyinstaller.zip)（约 42 MB，GitHub Actions 在真实 Windows runner 上打包并通过 GUI 自检）
+- **Windows 10/11（x64）免安装备选包**：[PiAeroCalculator-Windows-x64-portable.zip](https://github.com/grfbh5b9md-stack/pi-aero-calculator/releases/latest/download/PiAeroCalculator-Windows-x64-portable.zip)（约 88 MB）
 - **SHA-256 校验和**：[SHA256SUMS.txt](https://github.com/grfbh5b9md-stack/pi-aero-calculator/releases/latest/download/SHA256SUMS.txt)
 - **源码**：[github.com/grfbh5b9md-stack/pi-aero-calculator](https://github.com/grfbh5b9md-stack/pi-aero-calculator)
 
@@ -45,29 +46,26 @@ release/PiAeroCalculator.app/Contents/MacOS/PiAeroCalculator --self-test - 10000
 
 ---
 
-## 直接运行（Windows 10 / 11 x64 免安装包）
+## 直接运行（Windows 10 / 11 x64）
 
-当前工作区另外生成了 Windows 64 位免安装压缩包（同时作为 Release 资产提供），**无需安装 Python，解压即用**：
+GitHub Release 提供两个 Windows 包，均无需安装 Python。
 
-- `release/PiAeroCalculator-Windows-x64-portable.zip`（约 88 MB）
+### 方案 A（推荐）：原生 PyInstaller 包
 
-使用方法：
+- 文件：`PiAeroCalculator-Windows-x64-pyinstaller.zip`（约 42 MB）
+- 来源：由 GitHub Actions 工作流 [`.github/workflows/build-windows.yml`](.github/workflows/build-windows.yml) 在 `windows-latest`（真实 Windows x64，Python 3.13.17 x64 / PySide6 6.12.1 / PyInstaller 6.22.3）上自动构建。
+- 已在 Windows runner 上实际跑通（[Actions 运行记录](https://github.com/grfbh5b9md-stack/pi-aero-calculator/actions/runs/52536478625)）：9 个内核单测全部通过（含 mpmath 10,000 位校验）→ PyInstaller 打包成功（解压后 102.8 MB，zip 43,665,031 字节）→ 启动打包后的 `PiAeroCalculator.exe --self-test`，窗口正常创建并完成 10,000 位计算，**退出码 0**。
+- 使用：完整解压，进入 `PiAeroCalculator` 文件夹，双击 **`PiAeroCalculator.exe`**。整个文件夹需要一起分发，不要只复制 exe。
+- 未做商业代码签名，首次运行如出现 SmartScreen 提示，请选择「更多信息 → 仍要运行」。
+- 之后每次推送 `v*` 标签或手动触发 `workflow_dispatch`，工作流都会重新在 Windows 上构建、自检并把最新 zip 传到对应的 GitHub Release。
 
-1. 把压缩包完整解压到任意目录（不要在压缩包预览窗口里直接双击）。
-2. 双击 **`PiAeroCalculator.exe`**（推荐，无控制台窗口）。
-3. 如果 exe 被安全软件/组策略拦截，双击 `Start.bat`。
-4. 如果启动失败：双击 `Start-Debug.bat` 查看控制台报错，同时目录下会生成 `error.log`，把它反馈回来即可定位。
+### 方案 B（备选）：免安装包（交叉组装）
 
-包内组成：
-
-- `PiAeroCalculator.exe`：用 MinGW-w64 交叉编译的图形启动器（91 KB，带 π 图标与版本资源），负责调用同目录的嵌入式 Python。
-- `runtime/`：官方 Python 3.13.12 Windows 嵌入式运行时（来自 python.org 的 `python-3.13.12-embed-amd64.zip`）。
-- `site-packages/`：完整解包的 PySide6-Essentials 6.12.1 + shiboken6 Windows 轮子（含 Qt 运行库、平台插件与 MSVC 运行库）。
-- `app/`：本项目源码、图标资源与 `bootstrap.py`（启动异常时弹窗并写 `error.log`）。
-- `Start.bat` / `Start-Debug.bat` / `README.txt`：备用启动脚本与中文使用说明。
-- `runtime/python313._pth` 已配置 `..\site-packages` 与 `..\app`；启动器把工作目录设为 `runtime`，保证相对路径稳定解析。
-
-> **重要且如实说明**：当前开发环境是 macOS，没有 Windows 实机，因此这个免安装包**没有在真实 Windows 上运行验证过**。已完成的是静态校验：启动器 PE 结构（x86-64 GUI 子系统）、压缩包完整性、`_pth` 相对路径、应用 38 处 import 在 Windows 标准库 zip / 运行时 / PySide6 中全部可解析、关键 DLL 与插件齐全、包内代码与仓库源码逐文件哈希一致。它仍可能因 Windows 10/11 具体版本、安全软件拦截或 Qt 平台插件差异而需要调整；若无法启动，请把 `error.log` 发回来。需要原生 PyInstaller 打包时，用下面的 `scripts\build_windows.bat` 在 Windows 上重新打包即可。
+- 文件：`PiAeroCalculator-Windows-x64-portable.zip`（约 88 MB）
+- 在当前 macOS 开发机上交叉组装：MinGW-w64 编译的图形启动器 + 官方 Python 3.13.12 Windows 嵌入式运行时 + 完整解包的 PySide6-Essentials 6.12.1 / shiboken6 Windows 轮子 + 项目源码。
+- 使用方法：完整解压后双击 `PiAeroCalculator.exe`；若被安全软件/组策略拦截，可双击 `Start.bat`；若启动失败，双击 `Start-Debug.bat` 查看控制台报错，目录下会生成 `error.log`。
+- 包内组成：`PiAeroCalculator.exe`（图形启动器，带 π 图标与版本资源）、`runtime/`（Python 3.13.12 embeddable）、`site-packages/`（PySide6 + shiboken6 + Qt 运行库/插件）、`app/`（源码、图标与 `bootstrap.py`）、`Start.bat`、`Start-Debug.bat`、`README.txt`；`runtime/python313._pth` 已配置 `..\site-packages` 与 `..\app`，启动器把工作目录设为 `runtime` 以保证相对路径稳定解析。
+- **验证状态**：这个免安装包本身只完成了静态校验（压缩包完整性、启动器 PE32+ x86-64 GUI 结构、38 处 import 在 Windows 标准库 / 运行时 / PySide6 中可解析、关键 DLL 与平台插件齐全、`_pylong.pyc` 存在、包内源码与仓库逐文件哈希一致），**未单独在真实 Windows 上启动过**；推荐优先使用已完成 Windows 实机自检的方案 A。
 
 ---
 
@@ -136,11 +134,11 @@ bash scripts/build_macos.sh
 
 ### Windows 10 / 11（x64）
 
-**方案 A：直接分发免安装包（已生成）**
+**已发布的 Windows 包**
 
-使用 `release/PiAeroCalculator-Windows-x64-portable.zip`，见上文「直接运行（Windows 10 / 11 x64 免安装包）」。
+Release 提供两个选择，见上文「直接运行（Windows 10 / 11 x64）」：推荐使用 GitHub Actions 在 Windows 上原生构建并通过 GUI 自检的 `PiAeroCalculator-Windows-x64-pyinstaller.zip`；`PiAeroCalculator-Windows-x64-portable.zip` 为交叉组装的免安装备选。
 
-**方案 B：在 Windows 上原生 PyInstaller 打包**
+**自行在 Windows 上原生 PyInstaller 打包**
 
 在 Windows 上（Python 3.11+ 64 位）执行：
 
@@ -154,7 +152,7 @@ scripts\build_windows.bat
 - 产物：`release\PiAeroCalculator\PiAeroCalculator.exe`（PyInstaller one-dir 模式，整个 `PiAeroCalculator` 文件夹一起分发）。
 - `assets\icon.ico` 已随仓库提供，打包时会写入 exe 图标。
 - Windows 打包产物未签名，首次运行可能出现 SmartScreen 提示，选择「更多信息 → 仍要运行」即可。
-- 本项目在 macOS 上开发并完成了全部自动化验证；`build_windows.bat` 按相同的 PyInstaller 参数编写（同样包含 `_pylong` 隐藏导入），但**没有在 Windows 实机上执行过**。如果 Windows 端 Python/PySide6 版本有差异，请先按 `requirements.txt` 安装对应依赖；如遇打包问题，欢迎把报错贴回来调整。
+- 该脚本已由 GitHub Actions 的 `windows-latest` 运行器实际执行通过（见上方运行记录），产物也通过了打包后 exe 的 `--self-test`（退出码 0）。本地复现时如遇依赖版本差异，请先按 `requirements.txt` 安装对应依赖并提交 Issue。
 
 ### 关于「Windows 7」的兼容性说明
 
@@ -221,9 +219,10 @@ scripts\build_windows.bat
 
 - 内核单元测试：`Ran 9 tests ... OK`
 - 界面冒烟测试：`ALL UI CHECKS PASSED`
-- 打包应用自检：`SELFTEST OK digits=10000 raw_len=10002 ...` 与 `SELFTEST OK digits=1000000 raw_len=1000002 elapsed=15.44 s ...`
-- 从发布 zip 重新解压后的应用：签名校验通过、`--self-test` 通过
-- Windows 免安装包：压缩包完整性（`unzip -t`）、启动器 PE32+ x86-64 GUI 结构与导入表、`_pth` 相对路径、38 处 import 在 Windows 标准库 / 运行时 / PySide6 中均可解析、关键 DLL 与平台插件齐全、包内源码与仓库逐文件 SHA-256 一致——以上检查全部通过；**未在真实 Windows 上执行**（本机无 Windows 环境，Wine 不可用）
+- 打包应用自检（macOS 源码与打包版）：`SELFTEST OK digits=10000 raw_len=10002 ...` 与 `SELFTEST OK digits=1000000 raw_len=1000002 elapsed=15.44 s ...`
+- 从发布 zip 重新解压后的 macOS 应用：签名校验通过、`--self-test` 通过
+- **Windows 原生构建（GitHub Actions，`windows-latest`）**：9 个单测（含 mpmath）`OK` → PyInstaller 6.22.3 打包成功（产物 102.8 MB）→ `PiAeroCalculator.exe --self-test` 退出码 `0`；运行记录 [#52536478625](https://github.com/grfbh5b9md-stack/pi-aero-calculator/actions/runs/52536478625)
+- Windows 免安装备选包（交叉组装）：压缩包完整性（`unzip -t`）、启动器 PE32+ x86-64 GUI 结构与导入表、`_pth` 相对路径、38 处 import 在 Windows 标准库 / 运行时 / PySide6 中均可解析、关键 DLL 与平台插件齐全、包内源码与仓库逐文件 SHA-256 一致——以上静态检查全部通过；该备选包本身未单独在 Windows 实机启动
 
 > 耗时受磁盘缓存、CPU 调频影响会有波动（同为 10,000 位，不同次运行在约 20 ms – 0.45 s 之间）；表格中的百万位数据取自最终打包版自检。
 
@@ -235,6 +234,7 @@ scripts\build_windows.bat
 
 ```
 .
+├── .github/workflows/build-windows.yml  # Windows 原生构建 + GUI 自检 + 回传 GitHub Release
 ├── main.py                      # 源码入口
 ├── pi_aero/
 │   ├── core.py                  # Chudnovsky + 二分拆分计算内核（可独立命令行使用）
@@ -252,7 +252,8 @@ scripts\build_windows.bat
 ├── release/
 │   ├── PiAeroCalculator.app     # 已打包的 macOS 应用（arm64）
 │   ├── PiAeroCalculator-macOS-arm64.zip
-│   ├── PiAeroCalculator-Windows-x64-portable.zip   # Windows 免安装包（交叉组装，未实机验证）
+│   ├── PiAeroCalculator-Windows-x64-pyinstaller.zip # GitHub Actions 原生构建（已通过 Windows 实机自检）
+│   ├── PiAeroCalculator-Windows-x64-portable.zip   # Windows 免安装备选（交叉组装，静态校验）
 │   └── SHA256SUMS.txt
 ├── screenshots/                 # 界面预览与验证截图
 ├── requirements.txt
