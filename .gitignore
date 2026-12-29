@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.wheels/
+.pytest_cache/
+.mypy_cache/
+
+# Build & release artifacts (binaries are distributed via GitHub Releases)
+build/
+release/
+dist/
+*.spec
+*.log
+
+# Project-local WorkBuddy data (memory, logs, etc.)
+.workbuddy/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

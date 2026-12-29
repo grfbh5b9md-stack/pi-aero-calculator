@@ -1,0 +1,5 @@
+# 运行依赖（Python 3.11+ 推荐）
+PySide6-Essentials>=6.9,<7
+
+# 打包成独立可执行文件时需要（仅运行源码可不装）
+pyinstaller>=6.10
