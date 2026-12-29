@@ -1,0 +1,81 @@
+name: build-windows
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-x64:
+    name: Windows x64 build & self-test
+    runs-on: windows-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.13 (x64)
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          architecture: x64
+          cache: pip
+
+      - name: Install dependencies
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt mpmath
+          python -c "import sys, PySide6, PyInstaller; print('Python', sys.version); print('PySide6', PySide6.__version__); print('PyInstaller', PyInstaller.__version__)"
+
+      - name: Run unit tests (with mpmath cross-check)
+        shell: pwsh
+        run: python -m unittest discover -s tests -v
+
+      - name: Build Windows app with PyInstaller
+        shell: cmd
+        run: scripts\build_windows.bat
+
+      - name: Verify packaged exe (GUI self-test)
+        shell: pwsh
+        run: |
+          $exe = (Resolve-Path "release\PiAeroCalculator\PiAeroCalculator.exe").Path
+          Write-Host "Launching: $exe --self-test"
+          $proc = Start-Process -FilePath $exe -ArgumentList "--self-test" -PassThru
+          if (-not $proc.WaitForExit(90000)) {
+            try { $proc.Kill() } catch {}
+            throw "Self-test timed out after 90 seconds"
+          }
+          Write-Host "Self-test exit code: $($proc.ExitCode)"
+          if ($proc.ExitCode -ne 0) {
+            throw "Self-test failed with exit code $($proc.ExitCode)"
+          }
+          if (-not (Test-Path "release\PiAeroCalculator\PiAeroCalculator.exe")) {
+            throw "Packaged exe missing"
+          }
+
+      - name: Inspect build output
+        shell: pwsh
+        run: |
+          Get-ChildItem "release\PiAeroCalculator" | Select-Object Name, Length | Format-Table -AutoSize
+          $total = (Get-ChildItem "release\PiAeroCalculator" -Recurse -File | Measure-Object -Property Length -Sum).Sum
+          Write-Host ("Total size: {0:N1} MB" -f ($total / 1MB))
+
+      - name: Zip PyInstaller output
+        shell: pwsh
+        run: |
+          Compress-Archive -Path "release\PiAeroCalculator" -DestinationPath "release\PiAeroCalculator-Windows-x64-pyinstaller.zip" -CompressionLevel Optimal -Force
+          Get-Item "release\PiAeroCalculator-Windows-x64-pyinstaller.zip" | Select-Object Name, Length
+
+      - name: Upload Windows artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PiAeroCalculator-Windows-x64-pyinstaller
+          path: release/PiAeroCalculator-Windows-x64-pyinstaller.zip
+          if-no-files-found: error
+          retention-days: 90
